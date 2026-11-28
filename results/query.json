@@ -1,0 +1,118 @@
+{
+  "docs": 156289,
+  "k": 10,
+  "machine": {
+    "cpus": 10,
+    "go": "go1.23.12",
+    "goarch": "arm64",
+    "goos": "darwin"
+  },
+  "note": "single client, sequential queries, in-process (no HTTP); one warm-up pass then timed passes; size=10",
+  "results": [
+    {
+      "set": "single-term",
+      "mode": "exhaustive",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.027,
+        "p99_ms": 0.618,
+        "mean_ms": 0.08775133333333333,
+        "qps_single_client": 11395.771143286438
+      },
+      "avg_total_matches": 5036.46,
+      "postings_total": 2591369,
+      "postings_decoded": 2591369,
+      "docs_scored": 2518230,
+      "fraction_postings_not_decoded": 0
+    },
+    {
+      "set": "single-term",
+      "mode": "wand",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.026,
+        "p99_ms": 0.142,
+        "mean_ms": 0.03589866666666667,
+        "qps_single_client": 27855.708765667863
+      },
+      "avg_total_matches": 444.402,
+      "postings_total": 2591369,
+      "postings_decoded": 2084279,
+      "docs_scored": 222201,
+      "fraction_postings_not_decoded": 0.19568421170431538
+    },
+    {
+      "set": "multi-term-or",
+      "mode": "exhaustive",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.297,
+        "p99_ms": 3.312,
+        "mean_ms": 0.5623859999999999,
+        "qps_single_client": 1778.1360750946126
+      },
+      "avg_total_matches": 17922.382,
+      "postings_total": 10619704,
+      "postings_decoded": 10619704,
+      "docs_scored": 8961191,
+      "fraction_postings_not_decoded": 0
+    },
+    {
+      "set": "multi-term-or",
+      "mode": "wand",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.079,
+        "p99_ms": 0.639,
+        "mean_ms": 0.12861133333333333,
+        "qps_single_client": 7775.334306977974
+      },
+      "avg_total_matches": 336.546,
+      "postings_total": 10619704,
+      "postings_decoded": 9302754,
+      "docs_scored": 168273,
+      "fraction_postings_not_decoded": 0.1240100477376771
+    },
+    {
+      "set": "multi-term-and",
+      "mode": "exhaustive",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.033,
+        "p99_ms": 0.51,
+        "mean_ms": 0.07185266666666666,
+        "qps_single_client": 13917.303125041346
+      },
+      "avg_total_matches": 280.702,
+      "postings_total": 10505060,
+      "postings_decoded": 5476199,
+      "docs_scored": 140351,
+      "fraction_postings_not_decoded": 0.4787084509750539
+    },
+    {
+      "set": "phrase",
+      "mode": "exhaustive",
+      "queries": 500,
+      "latency": {
+        "p50_ms": 0.031,
+        "p99_ms": 1.372,
+        "mean_ms": 0.161664,
+        "qps_single_client": 6185.6508545746765
+      },
+      "avg_total_matches": 46.788,
+      "postings_total": 5693505,
+      "postings_decoded": 4692984,
+      "docs_scored": 23394,
+      "fraction_postings_not_decoded": 0.17573023998398174
+    }
+  ],
+  "segments": 1,
+  "timed_passes_per_set": 3,
+  "wand_vs_exhaustive_multi_term_or": {
+    "fraction_docs_not_scored": 0.9812220272952558,
+    "fraction_postings_not_decoded": 0.1240100477376771,
+    "mean_speedup": 4.372756159384606,
+    "p50_speedup": 3.7594936708860756,
+    "queries_with_different_top10": 0
+  }
+}

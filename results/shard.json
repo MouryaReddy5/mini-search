@@ -1,0 +1,162 @@
+{
+  "machine": {
+    "cpus": 10,
+    "go": "go1.23.12",
+    "goarch": "arm64",
+    "goos": "darwin"
+  },
+  "note": "all shard servers, the coordinator and the client run in one process on one machine and talk HTTP over loopback; single client, sequential queries; 1 shard = the same coordinator path with one shard",
+  "queries_differing_from_1_shard": 0,
+  "results": [
+    {
+      "shards": 1,
+      "set": "single-term",
+      "latency": {
+        "p50_ms": 0.204,
+        "p99_ms": 0.42,
+        "mean_ms": 0.21496733333333334,
+        "qps_single_client": 4651.865821048844
+      }
+    },
+    {
+      "shards": 1,
+      "set": "multi-term-or",
+      "latency": {
+        "p50_ms": 0.278,
+        "p99_ms": 0.899,
+        "mean_ms": 0.32802466666666663,
+        "qps_single_client": 3048.550638239989
+      }
+    },
+    {
+      "shards": 1,
+      "set": "multi-term-and",
+      "latency": {
+        "p50_ms": 0.207,
+        "p99_ms": 0.725,
+        "mean_ms": 0.244364,
+        "qps_single_client": 4092.254419549518
+      }
+    },
+    {
+      "shards": 1,
+      "set": "phrase",
+      "latency": {
+        "p50_ms": 0.197,
+        "p99_ms": 1.591,
+        "mean_ms": 0.3215346666666667,
+        "qps_single_client": 3110.0831857681796
+      }
+    },
+    {
+      "shards": 1,
+      "set": "multi-term-or-exhaustive",
+      "latency": {
+        "p50_ms": 0.569,
+        "p99_ms": 3.743,
+        "mean_ms": 0.8343713333333334,
+        "qps_single_client": 1198.5064232130023
+      }
+    },
+    {
+      "shards": 2,
+      "set": "single-term",
+      "latency": {
+        "p50_ms": 0.201,
+        "p99_ms": 0.312,
+        "mean_ms": 0.202272,
+        "qps_single_client": 4943.831335933738
+      }
+    },
+    {
+      "shards": 2,
+      "set": "multi-term-or",
+      "latency": {
+        "p50_ms": 0.244,
+        "p99_ms": 0.611,
+        "mean_ms": 0.27458,
+        "qps_single_client": 3641.920624529368
+      }
+    },
+    {
+      "shards": 2,
+      "set": "multi-term-and",
+      "latency": {
+        "p50_ms": 0.198,
+        "p99_ms": 0.475,
+        "mean_ms": 0.21416733333333332,
+        "qps_single_client": 4669.241209486499
+      }
+    },
+    {
+      "shards": 2,
+      "set": "phrase",
+      "latency": {
+        "p50_ms": 0.18,
+        "p99_ms": 1.004,
+        "mean_ms": 0.24841666666666667,
+        "qps_single_client": 4025.489442085842
+      }
+    },
+    {
+      "shards": 2,
+      "set": "multi-term-or-exhaustive",
+      "latency": {
+        "p50_ms": 0.399,
+        "p99_ms": 2.016,
+        "mean_ms": 0.5367620000000001,
+        "qps_single_client": 1863.022407706941
+      }
+    },
+    {
+      "shards": 4,
+      "set": "single-term",
+      "latency": {
+        "p50_ms": 0.299,
+        "p99_ms": 1.591,
+        "mean_ms": 0.34884666666666664,
+        "qps_single_client": 2866.5847484654155
+      }
+    },
+    {
+      "shards": 4,
+      "set": "multi-term-or",
+      "latency": {
+        "p50_ms": 0.352,
+        "p99_ms": 0.793,
+        "mean_ms": 0.38170266666666663,
+        "qps_single_client": 2619.838522515028
+      }
+    },
+    {
+      "shards": 4,
+      "set": "multi-term-and",
+      "latency": {
+        "p50_ms": 0.274,
+        "p99_ms": 0.522,
+        "mean_ms": 0.2853613333333333,
+        "qps_single_client": 3504.3259443647376
+      }
+    },
+    {
+      "shards": 4,
+      "set": "phrase",
+      "latency": {
+        "p50_ms": 0.266,
+        "p99_ms": 0.935,
+        "mean_ms": 0.3119806666666667,
+        "qps_single_client": 3205.3211545033437
+      }
+    },
+    {
+      "shards": 4,
+      "set": "multi-term-or-exhaustive",
+      "latency": {
+        "p50_ms": 0.398,
+        "p99_ms": 1.525,
+        "mean_ms": 0.48716066666666663,
+        "qps_single_client": 2052.7093165617093
+      }
+    }
+  ]
+}

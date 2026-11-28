@@ -41,7 +41,7 @@ var (
 	outDir   = flag.String("out", "results", "directory for JSON results")
 	threads  = flag.Int("threads", runtime.GOMAXPROCS(0), "indexing goroutines")
 	shards   = flag.Int("shards", 2, "shard count for shard-build")
-	perSet   = flag.Int("queries", 200, "queries per query set")
+	perSet   = flag.Int("queries", 500, "queries per query set")
 	cpuprof  = flag.String("cpuprofile", "", "write a CPU profile")
 )
 
@@ -173,9 +173,10 @@ func benchIndex() {
 // ---- query sets ------------------------------------------------------------
 
 type querySet struct {
-	Name       string   `json:"name"`
-	DefaultAnd bool     `json:"default_and"`
-	Queries    []string `json:"queries"`
+	Name       string      `json:"name"`
+	DefaultAnd bool        `json:"default_and"`
+	Mode       search.Mode `json:"mode,omitempty"`
+	Queries    []string    `json:"queries"`
 }
 
 // titleWords returns the words of a title that survive analysis, in their
@@ -420,6 +421,17 @@ type shardResult struct {
 
 func benchShards() {
 	sets := makeQuerySetsFromFile()
+	// A CPU-heavier variant: the OR queries scored exhaustively (no WAND),
+	// to show the case where splitting the work across shards can pay off.
+	for _, qs := range sets {
+		if qs.Name == "multi-term-or" {
+			heavy := qs
+			heavy.Name = "multi-term-or-exhaustive"
+			heavy.Mode = search.ModeExhaustive
+			sets = append(sets, heavy)
+			break
+		}
+	}
 	var results []shardResult
 	var baseline map[string][][]search.Hit
 	mismatches := 0
@@ -454,7 +466,7 @@ func benchShards() {
 			hits := make([][]search.Hit, len(qs.Queries))
 			for rep := 0; rep <= reps; rep++ {
 				for i, q := range qs.Queries {
-					body, _ := json.Marshal(search.Request{Query: q, Size: 10, DefaultAnd: qs.DefaultAnd})
+					body, _ := json.Marshal(search.Request{Query: q, Size: 10, DefaultAnd: qs.DefaultAnd, Mode: qs.Mode})
 					t := time.Now()
 					resp, err := client.Post(cu+"/_search", "application/json", strings.NewReader(string(body)))
 					if err != nil {
@@ -477,7 +489,7 @@ func benchShards() {
 			got[qs.Name] = hits
 			r := shardResult{Shards: n, Set: qs.Name, Latency: summarize(lat)}
 			results = append(results, r)
-			log.Printf("%d shard(s) %-15s p50 %6.3f ms  p99 %6.3f ms  %7.0f q/s", n, qs.Name, r.Latency.P50ms, r.Latency.P99ms, r.Latency.QPS)
+			log.Printf("%d shard(s) %-24s p50 %6.3f ms  p99 %6.3f ms  %7.0f q/s", n, qs.Name, r.Latency.P50ms, r.Latency.P99ms, r.Latency.QPS)
 		}
 		if baseline == nil {
 			baseline = got
