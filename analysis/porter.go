@@ -33,10 +33,9 @@ type stemmer struct {
 	k, j int
 }
 
-func (z *stemmer) setK(k int) {
-	z.k = k
-	z.b = z.b[:k+1]
-}
+// setK moves the end of the word. Like the reference implementation it does
+// not clear b beyond k: step5 still measures m() over the old end.
+func (z *stemmer) setK(k int) { z.k = k }
 
 // cons reports whether b[i] is a consonant. 'y' is a consonant at the start
 // of the word or after a vowel.

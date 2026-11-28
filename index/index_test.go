@@ -441,3 +441,67 @@ func TestMergePolicy(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// Each block's stored impacts must be exactly the Pareto frontier of the
+// block's (tf, length) pairs: every posting is dominated by some impact and
+// every impact is a real posting.
+func TestBlockImpacts(t *testing.T) {
+	r := rand.New(rand.NewSource(8))
+	ix, err := Open(t.TempDir(), Options{NoBackgroundMerges: true, IndexingThreads: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	for i := 0; i < 1500; i++ {
+		ix.Add(randomDoc(r, fmt.Sprint(i)))
+	}
+	ix.Refresh()
+	v := ix.Snapshot().Segments[0]
+	for f := Field(0); f < NumFields; f++ {
+		for _, term := range v.seg.terms[f] {
+			p, termFront := v.Postings(f, term)
+			var all []TFDL
+			for b := 0; b < p.NumBlocks(); b++ {
+				imp := p.BlockImpacts(b, nil)
+				var pairs []TFDL
+				for i := 0; i < blockSize; i++ {
+					d := p.Next()
+					if d == NoMoreDocs {
+						break
+					}
+					pairs = append(pairs, TFDL{p.TF(), v.Lens()[int(d)*NumFields+int(f)]})
+					if d == p.BlockLastDoc(b) {
+						break
+					}
+				}
+				all = append(all, pairs...)
+				checkFrontier(t, imp, pairs)
+			}
+			checkFrontier(t, termFront, all)
+		}
+	}
+}
+
+func checkFrontier(t *testing.T, front, pairs []TFDL) {
+	t.Helper()
+	present := map[TFDL]bool{}
+	for _, p := range pairs {
+		present[p] = true
+	}
+	for _, q := range front {
+		if !present[q] {
+			t.Fatalf("frontier point %v is not a posting", q)
+		}
+	}
+	for _, p := range pairs {
+		dominated := false
+		for _, q := range front {
+			if q.TF >= p.TF && q.DL <= p.DL {
+				dominated = true
+			}
+		}
+		if !dominated {
+			t.Fatalf("posting %v not dominated by frontier %v", p, front)
+		}
+	}
+}

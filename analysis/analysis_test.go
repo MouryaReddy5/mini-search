@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"math/rand"
 	"reflect"
 	"testing"
 )
@@ -92,5 +93,24 @@ func TestLongTokensDropped(t *testing.T) {
 	want := []Token{{"alpha", 0}, {"beta", 2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+// TestStemNoPanics stems many random lowercase strings (biased towards
+// suffix-heavy endings) to catch indexing bugs in the step functions.
+func TestStemNoPanics(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	ends := []string{"e", "le", "lle", "ll", "ed", "ing", "ies", "sses", "y", "ational", "ness", "ion", "ous", "ize", "ement"}
+	letters := "abcdeilnorstuy"
+	for i := 0; i < 200000; i++ {
+		n := 1 + r.Intn(8)
+		b := make([]byte, n)
+		for j := range b {
+			b[j] = letters[r.Intn(len(letters))]
+		}
+		w := string(b) + ends[r.Intn(len(ends))]
+		if s := Stem(w); len(s) == 0 || len(s) > len(w)+1 {
+			t.Fatalf("Stem(%q) = %q", w, s)
+		}
 	}
 }

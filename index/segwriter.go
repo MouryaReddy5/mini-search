@@ -39,13 +39,16 @@ type segmentWriter struct {
 	blocks   bytes.Buffer // encoded doc blocks of the current term
 	blkStart int          // offset in blocks where the current block started
 	skips    []skipEntryW
-	frontier []TFDL
+	frontier []TFDL // of the whole term
+	blkFront []TFDL // of the current block
+	impacts  []TFDL // block frontiers of the term, concatenated
 	tmp      [binary.MaxVarintLen64]byte
 }
 
 type skipEntryW struct {
 	lastDoc        uint32
 	docLen, posLen uint64
+	nImpacts       int
 }
 
 // newSegmentWriter creates the segment files. lens holds the per-field
@@ -94,6 +97,8 @@ func (w *segmentWriter) startTerm(f Field, term string) {
 	w.blkStart = 0
 	w.skips = w.skips[:0]
 	w.frontier = w.frontier[:0]
+	w.blkFront = w.blkFront[:0]
+	w.impacts = w.impacts[:0]
 }
 
 func (w *segmentWriter) putUvarint(buf *bytes.Buffer, x uint64) {
@@ -117,7 +122,9 @@ func (w *segmentWriter) addPosting(doc uint32, positions []uint32) {
 	w.df++
 	w.totalTF += uint64(tf)
 	w.blkCount++
-	w.addFrontier(TFDL{TF: tf, DL: w.lens[int(doc)*NumFields+int(w.field)]})
+	p := TFDL{TF: tf, DL: w.lens[int(doc)*NumFields+int(w.field)]}
+	w.frontier = addFrontier(w.frontier, p)
+	w.blkFront = addFrontier(w.blkFront, p)
 	if w.blkCount == blockSize {
 		w.endBlock()
 	}
@@ -128,30 +135,32 @@ func (w *segmentWriter) endBlock() {
 		return
 	}
 	w.skips = append(w.skips, skipEntryW{
-		lastDoc: w.lastDoc,
-		docLen:  uint64(w.blocks.Len() - w.blkStart),
-		posLen:  uint64(w.pos.n - w.blkPos),
+		lastDoc:  w.lastDoc,
+		docLen:   uint64(w.blocks.Len() - w.blkStart),
+		posLen:   uint64(w.pos.n - w.blkPos),
+		nImpacts: len(w.blkFront),
 	})
+	w.impacts = append(w.impacts, w.blkFront...)
+	w.blkFront = w.blkFront[:0]
 	w.blkStart = w.blocks.Len()
 	w.blkPos = w.pos.n
 	w.blkCount = 0
 }
 
-// addFrontier keeps w.frontier equal to the Pareto frontier of the pairs
-// seen so far (maximize TF, minimize DL).
-func (w *segmentWriter) addFrontier(p TFDL) {
-	for _, q := range w.frontier {
+// addFrontier adds p to the Pareto frontier f (maximize TF, minimize DL).
+func addFrontier(f []TFDL, p TFDL) []TFDL {
+	for _, q := range f {
 		if q.TF >= p.TF && q.DL <= p.DL {
-			return // dominated
+			return f // dominated
 		}
 	}
-	out := w.frontier[:0]
-	for _, q := range w.frontier {
+	out := f[:0]
+	for _, q := range f {
 		if !(p.TF >= q.TF && p.DL <= q.DL) {
 			out = append(out, q)
 		}
 	}
-	w.frontier = append(out, p)
+	return append(out, p)
 }
 
 // finishTerm writes the skip table, the doc blocks and the term dictionary
@@ -162,10 +171,17 @@ func (w *segmentWriter) finishTerm() {
 	}
 	w.endBlock()
 	docOff := w.doc.n
+	imp := w.impacts
 	for _, s := range w.skips {
 		w.doc.uvarint(uint64(s.lastDoc))
 		w.doc.uvarint(s.docLen)
 		w.doc.uvarint(s.posLen)
+		w.doc.uvarint(uint64(s.nImpacts))
+		for _, p := range imp[:s.nImpacts] {
+			w.doc.uvarint(uint64(p.TF))
+			w.doc.uvarint(uint64(p.DL))
+		}
+		imp = imp[s.nImpacts:]
 	}
 	w.doc.Write(w.blocks.Bytes())
 

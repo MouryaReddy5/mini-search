@@ -517,3 +517,59 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+// TestWANDEqualsExhaustiveZipf repeats the comparison on a corpus with a
+// large Zipfian vocabulary, where postings are sparse and block-max WAND
+// skips whole blocks.
+func TestWANDEqualsExhaustiveZipf(t *testing.T) {
+	r := rand.New(rand.NewSource(21))
+	z := rand.NewZipf(r, 1.1, 2, 20000)
+	words := func(n int) string {
+		var sb strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&sb, "z%d ", z.Uint64())
+		}
+		return sb.String()
+	}
+	ix, err := index.Open(t.TempDir(), index.Options{IndexingThreads: 2, NoBackgroundMerges: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	for i := 0; i < 20000; i++ {
+		ix.Add(index.Document{ID: fmt.Sprint(i), Title: words(1 + r.Intn(4)), Text: words(20 + r.Intn(150))})
+	}
+	for i := 0; i < 1000; i++ {
+		ix.Delete(fmt.Sprint(r.Intn(20000)))
+	}
+	if err := ix.ForceMerge(2); err != nil {
+		t.Fatal(err)
+	}
+	var de, dw, se, sw int64
+	for i := 0; i < 300; i++ {
+		var terms []string
+		for n := 2 + r.Intn(4); n > 0; n-- {
+			terms = append(terms, fmt.Sprintf("z%d", z.Uint64()))
+		}
+		q := strings.Join(terms, " ")
+		k := []int{1, 10, 100}[r.Intn(3)]
+		e := run(t, ix, DefaultParams(), Request{Query: q, Size: k, Mode: ModeExhaustive})
+		w := run(t, ix, DefaultParams(), Request{Query: q, Size: k, Mode: ModeWAND})
+		if len(e.Hits) != len(w.Hits) {
+			t.Fatalf("%q: %d vs %d hits", q, len(e.Hits), len(w.Hits))
+		}
+		for j := range e.Hits {
+			if e.Hits[j] != w.Hits[j] {
+				t.Fatalf("%q k=%d rank %d: exhaustive %+v, wand %+v", q, k, j, e.Hits[j], w.Hits[j])
+			}
+		}
+		de += e.Profile.PostingsDecoded
+		dw += w.Profile.PostingsDecoded
+		se += e.Profile.DocsScored
+		sw += w.Profile.DocsScored
+	}
+	t.Logf("postings decoded exhaustive %d wand %d; docs scored exhaustive %d wand %d", de, dw, se, sw)
+	if dw >= de || sw >= se {
+		t.Fatal("expected WAND to decode and score less")
+	}
+}

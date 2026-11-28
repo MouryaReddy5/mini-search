@@ -188,11 +188,18 @@ func (s *segment) postings(ti *termInfo) *Postings {
 	off := int(ti.docOff)
 	posOff := int(ti.posOff)
 	for i := range p.skips {
-		var last, dl, pl uint64
+		var last, dl, pl, ni uint64
 		last, off = uvarint(s.doc, off)
 		dl, off = uvarint(s.doc, off)
 		pl, off = uvarint(s.doc, off)
-		p.skips[i] = skipEntry{lastDoc: int32(last), docOff: int(dl), posOff: posOff}
+		ni, off = uvarint(s.doc, off)
+		p.skips[i] = skipEntry{lastDoc: int32(last), docOff: int(dl), posOff: posOff, impOff: off, nImp: int32(ni)}
+		for k := uint64(0); k < 2*ni; k++ { // skip the (tf, dl) pairs
+			for s.doc[off] >= 0x80 {
+				off++
+			}
+			off++
+		}
 		posOff += int(pl)
 	}
 	// convert block lengths to absolute offsets
@@ -217,8 +224,10 @@ const NoMoreDocs = math.MaxInt32
 
 type skipEntry struct {
 	lastDoc int32
+	nImp    int32 // number of (tf, dl) pairs in the block's frontier
 	docOff  int
 	posOff  int
+	impOff  int // offset of the block frontier in the .doc file
 }
 
 // Postings iterates over the postings list of one term in one segment.
@@ -325,6 +334,48 @@ func (p *Postings) Advance(target int32) int32 {
 	}
 	p.doc = p.docs[p.i]
 	return p.doc
+}
+
+// NumBlocks returns the number of postings blocks.
+func (p *Postings) NumBlocks() int { return len(p.skips) }
+
+// ShallowAdvance returns the index of the block that would hold target
+// (the first block whose last doc is >= target), or -1 if there is none.
+// Unlike Advance it decodes nothing; block-max WAND uses it to look at
+// block bounds before deciding whether to decode.
+func (p *Postings) ShallowAdvance(target int32) int {
+	lo := p.blk
+	if lo < 0 {
+		lo = 0
+	}
+	hi := len(p.skips)
+	for lo < hi {
+		m := int(uint(lo+hi) >> 1)
+		if p.skips[m].lastDoc < target {
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	if lo == len(p.skips) {
+		return -1
+	}
+	return lo
+}
+
+// BlockLastDoc returns the last doc of block b.
+func (p *Postings) BlockLastDoc(b int) int32 { return p.skips[b].lastDoc }
+
+// BlockImpacts appends the (tf, length) frontier of block b to dst.
+func (p *Postings) BlockImpacts(b int, dst []TFDL) []TFDL {
+	off := p.skips[b].impOff
+	for k := int32(0); k < p.skips[b].nImp; k++ {
+		var tf, dl uint64
+		tf, off = uvarint(p.data, off)
+		dl, off = uvarint(p.data, off)
+		dst = append(dst, TFDL{uint32(tf), uint32(dl)})
+	}
+	return dst
 }
 
 // Positions appends the positions of the current doc to dst.

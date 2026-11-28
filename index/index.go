@@ -359,10 +359,19 @@ func (ix *Index) Refresh() error {
 func (ix *Index) refreshLocked() error {
 	bufs := ix.acquireAll()
 	defer ix.releaseAll(bufs)
-	for _, b := range bufs {
-		if err := ix.flushBuffer(b); err != nil {
-			return err
-		}
+	// flush the buffers in parallel; each writes its own segment
+	errs := make([]error, len(bufs))
+	var wg sync.WaitGroup
+	for i, b := range bufs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = ix.flushBuffer(b)
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return err
 	}
 	ix.mu.Lock()
 	ix.publishLocked()

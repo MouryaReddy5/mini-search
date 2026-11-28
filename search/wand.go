@@ -1,6 +1,8 @@
 package search
 
 import (
+	"math"
+
 	"github.com/MouryaReddy5/mini-search/index"
 )
 
@@ -9,23 +11,48 @@ type wandCursor struct {
 	p     *index.Postings
 	sim   sim
 	field int
-	ub    float64 // upper bound of this clause's score in this segment
-	idx   int     // clause order, used to sum scores exactly like disjScorer
+	ub    float64   // upper bound of this clause's score in this segment
+	blkUB []float64 // per-block upper bounds, computed lazily (NaN = not yet)
+	idx   int       // clause order, used to sum scores exactly like disjScorer
+	buf   []index.TFDL
+}
+
+// blockMax returns an upper bound on this clause's score for any doc in the
+// block holding target (and that block's last doc), without decoding it.
+func (c *wandCursor) blockMax(target int32) (float64, int32) {
+	b := c.p.ShallowAdvance(target)
+	if b < 0 {
+		return 0, noMore
+	}
+	if c.blkUB == nil {
+		c.blkUB = make([]float64, c.p.NumBlocks())
+		for i := range c.blkUB {
+			c.blkUB[i] = math.NaN()
+		}
+	}
+	if math.IsNaN(c.blkUB[b]) {
+		c.buf = c.p.BlockImpacts(b, c.buf[:0])
+		c.blkUB[b] = c.sim.upperBound(c.buf) * ubSlack
+	}
+	return c.blkUB[b], c.p.BlockLastDoc(b)
 }
 
 // ubSlack inflates bounds so that floating-point rounding in a different
 // summation order can never make a real score exceed the summed bounds.
 const ubSlack = 1 + 1e-9
 
-// wand runs WAND (Broder et al., 2003) over one segment, sharing the top-k
-// heap (and therefore the threshold) across segments.
+// wand runs block-max WAND (Ding & Suel, 2011, on top of Broder et al.'s
+// WAND) over one segment, sharing the top-k heap (and so the threshold)
+// across segments.
 //
 // Cursors are kept sorted by current doc. The pivot is the first cursor at
-// which the running sum of upper bounds reaches the heap threshold; no doc
-// before the pivot's doc can score enough, so every cursor before the pivot
-// jumps there with Advance, which uses the skip table to step over whole
-// blocks. When the first cursor already sits on the pivot doc, that doc is
-// fully scored.
+// which the running sum of term-level upper bounds reaches the heap
+// threshold; no doc before the pivot doc can make the top k. Before
+// decoding anything at the pivot doc, the bounds of the blocks that hold it
+// are summed (read from the skip table, no decoding); if even those cannot
+// reach the threshold, every cursor up to the pivot jumps past the end of
+// the nearest block. Otherwise the cursors move to the pivot doc and, once
+// they are all there, it is fully scored.
 //
 // Docs whose bound equals the threshold are still scored, because a tie on
 // score can win on the ID tie-break; this keeps results identical to
@@ -51,9 +78,6 @@ func (q *queryCtx) wand(v *index.SegmentView, leaves []leaf, top *topK, res *Res
 		acc := 0.0
 		pivot := -1
 		for i, c := range curs {
-			if c.p.Doc() == noMore {
-				break
-			}
 			acc += c.ub
 			if acc >= theta {
 				pivot = i
@@ -67,6 +91,30 @@ func (q *queryCtx) wand(v *index.SegmentView, leaves []leaf, top *topK, res *Res
 		// include every cursor sitting on the pivot doc
 		for pivot+1 < len(curs) && curs[pivot+1].p.Doc() == pd {
 			pivot++
+		}
+		// block-max check
+		if !math.IsInf(theta, -1) {
+			bsum := 0.0
+			next := int32(noMore)
+			for i := 0; i <= pivot; i++ {
+				ub, last := curs[i].blockMax(pd)
+				bsum += ub
+				if last < noMore && last+1 < next {
+					next = last + 1
+				}
+			}
+			if bsum < theta {
+				if pivot+1 < len(curs) && curs[pivot+1].p.Doc() < next {
+					next = curs[pivot+1].p.Doc()
+				}
+				for i := 0; i <= pivot; i++ {
+					if curs[i].p.Doc() < next {
+						curs[i].p.Advance(next)
+					}
+				}
+				q.resort(&curs)
+				continue
+			}
 		}
 		if curs[0].p.Doc() == pd {
 			// curs[0..pivot] are all on pd: score it
@@ -100,12 +148,22 @@ func (q *queryCtx) wand(v *index.SegmentView, leaves []leaf, top *topK, res *Res
 				}
 			}
 		}
-		sortCursors(curs)
-		// drop exhausted cursors from the end
-		for len(curs) > 0 && curs[len(curs)-1].p.Doc() == noMore {
-			curs = curs[:len(curs)-1]
+		q.resort(&curs)
+	}
+}
+
+// resort restores doc order and drops exhausted cursors (they sort last).
+func (q *queryCtx) resort(curs *[]*wandCursor) {
+	c := *curs
+	for i := 1; i < len(c); i++ {
+		for j := i; j > 0 && c[j].p.Doc() < c[j-1].p.Doc(); j-- {
+			c[j], c[j-1] = c[j-1], c[j]
 		}
 	}
+	for len(c) > 0 && c[len(c)-1].p.Doc() == noMore {
+		c = c[:len(c)-1]
+	}
+	*curs = c
 }
 
 func sortCursors(c []*wandCursor) {
