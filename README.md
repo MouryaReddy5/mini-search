@@ -1,5 +1,7 @@
 # mini-search
 
+[![CI](https://github.com/MouryaReddy5/mini-search/actions/workflows/ci.yml/badge.svg)](https://github.com/MouryaReddy5/mini-search/actions/workflows/ci.yml)
+
 A small full-text search engine in Go, built the way Lucene and Elasticsearch
 are built: documents go into an in-memory buffer, buffers are flushed to
 immutable on-disk segments, a commit point names the live segments, deletes
