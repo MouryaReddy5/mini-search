@@ -77,7 +77,10 @@ func main() {
 				req.Mode = search.ModeExhaustive
 				out.Exhaustive, err = timed(req)
 				if out.Exhaustive.Result != nil {
-					out.Exhaustive.Result.Hits = nil // same hits as WAND
+					// Keep the ids so the page can show both runs agree; drop the text.
+					for i := range out.Exhaustive.Result.Hits {
+						out.Exhaustive.Result.Hits[i].Snippet = ""
+					}
 				}
 			}
 			if err != nil {
