@@ -8,3 +8,4 @@ data/
 /bin/
 *.test
 *.out
+web/dist/

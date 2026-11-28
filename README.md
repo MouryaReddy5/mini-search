@@ -28,6 +28,7 @@ points to the test that checks it.
 - [REST API](#rest-api)
 - [Tests](#tests)
 - [Benchmarks](#benchmarks)
+- [Running in the browser](#running-in-the-browser)
 - [Limitations](#limitations)
 
 ## Quick start
@@ -445,6 +446,22 @@ What this shows, and what it does not:
   the last two).
 - 0 of the 2,500 queries had a different top 10 with 2 or 4 shards than with
   1 shard.
+
+## Running in the browser
+
+`cmd/wasm` compiles the same engine to WebAssembly (`GOOS=js GOARCH=wasm`).
+The `index` package is not changed: `web/memfs.js` gives Go's js/wasm runtime
+an in-memory file system with the Node `fs` callback API, and the page
+unpacks a prebuilt index into it before starting the program. The program
+exposes `miniSearch(query, size)`, which runs the query with block-max WAND
+and again exhaustively and returns the hits, timings and work counters of
+both.
+
+`web/build.sh` builds the demo: the 10,000 longest articles of the dataset,
+each cut to its first sentences (about 4 MB of text), indexed with the normal
+indexer and force-merged to one segment. The gzipped index is 3.2 MB and the
+gzipped engine about 1 MB. A live copy runs on
+[mouryareddy5.github.io](https://mouryareddy5.github.io/#systems).
 
 ## Limitations
 
