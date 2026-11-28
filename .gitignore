@@ -1,7 +1,6 @@
 # converted corpus and any index directories
 data/
 *.idx/
-/index/
 /tmp/
 # binaries
 /minisearch
