@@ -20,8 +20,8 @@ type Node interface{ String() string }
 
 // TermNode matches one analyzed term.
 type TermNode struct {
-	Field int // index.Field or AllFields
-	Term  string
+	Field int    // index.Field or AllFields
+	Term  string `json:"term"`
 }
 
 // PhraseNode matches analyzed terms at the given relative positions.
@@ -373,8 +373,8 @@ func normalize(n Node) Node {
 
 // FieldTerm is a term in one field.
 type FieldTerm struct {
-	Field index.Field
-	Term  string
+	Field index.Field `json:"field"`
+	Term  string      `json:"term"`
 }
 
 // Key returns "field:term", the key used in GlobalStats.DF.
