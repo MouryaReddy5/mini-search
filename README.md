@@ -11,9 +11,10 @@ two-phase scatter-gather that keeps scores identical to a single index.
 
 Go standard library only; no third-party modules.
 
-Every number in this README comes from `results/*.json`, produced by the
-commands in [Benchmarks](#benchmarks), and every behavioural claim points to
-the test that checks it.
+The benchmark numbers in this README come from `results/*.json`, produced by
+the commands in [Benchmarks](#benchmarks) (wall-clock times of whole runs and
+peak memory were read from `/usr/bin/time`), and every behavioural claim
+points to the test that checks it.
 
 ## Contents
 
